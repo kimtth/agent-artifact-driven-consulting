@@ -16,8 +16,8 @@ from agent_framework import (
     handler,
 )
 
-from models import ADREntryList, ADRStubList
-from tools.filesystem import format_report
+from models import ADREntryList, ADRStubList, PRDEntryList, TDDEntryList, TaskList
+from tools.filesystem import format_report, format_prd_report, format_tdd_report, format_task_report
 
 log = logging.getLogger(__name__)
 
@@ -65,5 +65,68 @@ class ReportWriterNode(Executor):
         entries = ADREntryList.model_validate_json(response.agent_response.text)
         log.info("[4/5] ReportWriterNode — writing %d ADR entries to %s...", len(entries.entries), self._output_path)
         report = format_report(entries, self._source_url)
+        Path(self._output_path).write_text(report, encoding="utf-8")
+        await ctx.yield_output(self._output_path)
+
+
+class PRDWriterNode(Executor):
+    """Parse PRDExtractionAgent JSON, write PRD report, yield the path."""
+
+    def __init__(self, source_url: str, output_path: str) -> None:
+        super().__init__(id="prd_writer")
+        self._source_url = source_url
+        self._output_path = output_path
+
+    @handler
+    async def write(
+        self,
+        response: AgentExecutorResponse,
+        ctx: WorkflowContext[Never, str],
+    ) -> None:
+        entries = PRDEntryList.model_validate_json(response.agent_response.text)
+        log.info("[3/3] PRDWriterNode — writing %d PRD entries to %s...", len(entries.entries), self._output_path)
+        report = format_prd_report(entries, self._source_url)
+        Path(self._output_path).write_text(report, encoding="utf-8")
+        await ctx.yield_output(self._output_path)
+
+
+class TDDWriterNode(Executor):
+    """Parse TDDExtractionAgent JSON, write TDD report, yield the path."""
+
+    def __init__(self, source_url: str, output_path: str) -> None:
+        super().__init__(id="tdd_writer")
+        self._source_url = source_url
+        self._output_path = output_path
+
+    @handler
+    async def write(
+        self,
+        response: AgentExecutorResponse,
+        ctx: WorkflowContext[Never, str],
+    ) -> None:
+        entries = TDDEntryList.model_validate_json(response.agent_response.text)
+        log.info("[3/3] TDDWriterNode — writing %d TDD entries to %s...", len(entries.entries), self._output_path)
+        report = format_tdd_report(entries, self._source_url)
+        Path(self._output_path).write_text(report, encoding="utf-8")
+        await ctx.yield_output(self._output_path)
+
+
+class TaskWriterNode(Executor):
+    """Parse TaskExtractionAgent JSON, write task list report, yield the path."""
+
+    def __init__(self, source_url: str, output_path: str) -> None:
+        super().__init__(id="task_writer")
+        self._source_url = source_url
+        self._output_path = output_path
+
+    @handler
+    async def write(
+        self,
+        response: AgentExecutorResponse,
+        ctx: WorkflowContext[Never, str],
+    ) -> None:
+        task_list = TaskList.model_validate_json(response.agent_response.text)
+        log.info("[3/3] TaskWriterNode — writing %d tasks to %s...", len(task_list.tasks), self._output_path)
+        report = format_task_report(task_list, self._source_url)
         Path(self._output_path).write_text(report, encoding="utf-8")
         await ctx.yield_output(self._output_path)
